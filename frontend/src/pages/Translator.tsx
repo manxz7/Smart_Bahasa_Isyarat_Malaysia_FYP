@@ -556,9 +556,41 @@ const Translator = () => {
               const gesture = gestureText.toUpperCase();
 
               if (gesture === "SPACE") {
-                setDocumentText(prev => prev + " ");
+                // Auto-correct before adding space
+                if (currentWord.trim()) {
+                  const wordLower = currentWord.toLowerCase();
+                  if (!malayDictionary.includes(wordLower)) {
+                    // Word not in dictionary - auto-correct
+                    const suggestions = getSuggestions(currentWord);
+                    if (suggestions[0] !== "No suggestions") {
+                      // Replace last word with suggestion
+                      const beforeWord = documentText.substring(0, documentText.lastIndexOf(currentWord));
+                      setDocumentText(beforeWord + suggestions[0] + ' ');
+
+                      // Voice out the corrected word
+                      if (voiceEnabled) {
+                        speakText(suggestions[0]);
+                      }
+
+                      toast({
+                        title: `✓ ${currentWord} → ${suggestions[0]}`,
+                        duration: 1500
+                      });
+                    } else {
+                      setDocumentText(prev => prev + " ");
+                    }
+                  } else {
+                    // Word is correct - voice it out
+                    if (voiceEnabled) {
+                      speakText(currentWord);
+                    }
+                    setDocumentText(prev => prev + " ");
+                    toast({ title: `✓ ${currentWord}`, duration: 1000 });
+                  }
+                } else {
+                  setDocumentText(prev => prev + " ");
+                }
                 setCurrentWord("");
-                toast({ title: "SPACE", duration: 1000 });
               } else if (gesture === "BACKSPACE" || gesture === "DELETE") {
                 setDocumentText(prev => prev.slice(0, -1));
                 setCurrentWord(prev => prev.slice(0, -1));
@@ -702,12 +734,8 @@ const Translator = () => {
 
       toast({
         title: "Translation stopped",
-        description: "Click 'Check Spelling' to review",
+        description: "You can manually edit the document or check spelling",
       });
-
-      if (documentText.trim()) {
-        setTimeout(() => checkSpelling(), 500);
-      }
     }
   };
 
@@ -1138,24 +1166,53 @@ const Translator = () => {
                 </div>
               </CardHeader>
               <CardContent className="flex-1 overflow-y-auto p-4">
-                <div className="bg-white dark:bg-gray-900 rounded-lg p-4 min-h-full border border-gray-200 dark:border-gray-700 shadow-inner">
-                  {documentText ? (
-                    <p className="text-foreground leading-relaxed whitespace-pre-wrap break-words font-serif text-base">
-                      {renderDocumentWithHighlights()}
-                    </p>
-                  ) : (
-                    <div className="h-full flex items-center justify-center">
-                      <div className="text-center space-y-2">
-                        <p className="text-sm text-muted-foreground">Document is empty</p>
-                        <p className="text-xs text-muted-foreground">
-                          {isSpellingMode
-                            ? "Gestures will type here like a keyboard"
-                            : "Gestures will be added here"}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                <textarea
+                  value={documentText}
+                  onChange={(e) => setDocumentText(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Auto-correct on space in spelling mode
+                    if (e.key === ' ' && isSpellingMode && currentWord.trim()) {
+                      const wordLower = currentWord.toLowerCase();
+                      if (!malayDictionary.includes(wordLower)) {
+                        // Word not in dictionary - auto-correct
+                        const suggestions = getSuggestions(currentWord);
+                        if (suggestions[0] !== "No suggestions") {
+                          // Replace last word with suggestion
+                          const beforeWord = documentText.substring(0, documentText.lastIndexOf(currentWord));
+                          setDocumentText(beforeWord + suggestions[0] + ' ');
+                          setCurrentWord("");
+                          e.preventDefault();
+
+                          // Voice out the corrected word
+                          if (instantVoiceEnabled) {
+                            speakText(suggestions[0]);
+                          }
+
+                          toast({
+                            title: `Auto-corrected: ${currentWord} → ${suggestions[0]}`,
+                            duration: 2000
+                          });
+                          return;
+                        }
+                      } else {
+                        // Word is correct - voice it out
+                        if (instantVoiceEnabled) {
+                          speakText(currentWord);
+                        }
+                      }
+                      setCurrentWord("");
+                    }
+                  }}
+                  placeholder={isSpellingMode
+                    ? "Start signing letters... Auto-correct will fix mistakes when you press Space"
+                    : "Start signing gestures..."}
+                  className="w-full h-full min-h-[400px] p-4 text-foreground leading-relaxed font-serif text-base border-0 focus:outline-none focus:ring-0 bg-white dark:bg-gray-900 resize-none rounded-lg"
+                  style={{
+                    lineHeight: '1.8',
+                    fontSize: '16px',
+                    fontFamily: 'Georgia, "Times New Roman", serif'
+                  }}
+                />
               </CardContent>
             </Card>
           </div>
