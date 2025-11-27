@@ -20,6 +20,8 @@ interface SpellingError {
   suggestions: string[];
 }
 
+type DetectionMode = 'auto' | 'manual';
+
 const Translator = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -27,6 +29,14 @@ const Translator = () => {
   const [isTranslating, setIsTranslating] = useState(false);
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [instantVoiceEnabled, setInstantVoiceEnabled] = useState(false);
+
+  // 🤖 SMART AI DETECTION STATES
+  const [detectionMode, setDetectionMode] = useState<DetectionMode>('auto');
+  const [pendingGesture, setPendingGesture] = useState<string | null>(null);
+  const [holdProgress, setHoldProgress] = useState(0);
+  const [isHolding, setIsHolding] = useState(false);
+  const [stabilityPercentage, setStabilityPercentage] = useState(0);
+  const holdTimerRef = useRef<NodeJS.Timeout | null>(null);
   const [currentTranslation, setCurrentTranslation] = useState("");
   const [confidence, setConfidence] = useState(0);
   const [documentText, setDocumentText] = useState("");
@@ -504,78 +514,65 @@ const Translator = () => {
       eventSource.onmessage = async (event) => {
         try {
           const data = JSON.parse(event.data);
-          const { hand_sign, finger_gesture } = data;
+          const { hand_sign, finger_gesture, is_stable, stability_percentage } = data;
 
           // Ignore "No hand detected" messages completely
           if (hand_sign.toLowerCase().includes('no hand') ||
               hand_sign.toLowerCase().includes('no detected')) {
             setCurrentTranslation("");
+            setIsHolding(false);
+            setHoldProgress(0);
+            setPendingGesture(null);
+            if (holdTimerRef.current) {
+              clearInterval(holdTimerRef.current);
+            }
             return;
           }
 
-          // Frontend cooldown check - prevent same gesture within 2 seconds
-          const currentTime = Date.now();
-          if (hand_sign === lastProcessedGestureRef.current &&
-              (currentTime - lastProcessedTimeRef.current) < FRONTEND_COOLDOWN_MS) {
-            console.log(`⏸️ Skipping duplicate gesture "${hand_sign}" (cooldown active)`);
-            return; // Skip this gesture
-          }
-
-          // Update last processed
-          lastProcessedGestureRef.current = hand_sign;
-          lastProcessedTimeRef.current = currentTime;
-
-          // Get real confidence from backend (rounded to whole number)
+          // Get real confidence from backend
           const confidence = Math.round(data.hand_confidence || 0);
           setConfidence(confidence);
+          setStabilityPercentage(stability_percentage || 0);
 
-          console.log('✅ Backend gesture:', { hand_sign, finger_gesture, confidence });
+          console.log('✅ Backend gesture:', {
+            hand_sign,
+            finger_gesture,
+            confidence,
+            is_stable,
+            stability_percentage
+          });
 
           // Get current mode and voice state
           const currentMode = spellingModeRef.current;
           const voiceEnabled = voiceEnabledRef.current;
 
-          if (currentMode) {
-            // ========== SPELLING MODE: Combine letters into words ==========
-            const gesture = hand_sign.toUpperCase();
-            setCurrentTranslation(gesture);
+          // 🤖 SMART AI DETECTION LOGIC
+          const currentDetectionMode = detectionMode;
 
-            if (gesture === "SPACE") {
-              // Add space between words
-              setDocumentText(prev => prev + " ");
-              setCurrentWord("");
-              toast({
-                title: "SPACE",
-                description: "Space added",
-                duration: 1000
-              });
-            } else if (gesture === "BACKSPACE" || gesture === "DELETE") {
-              // Delete last character
-              setDocumentText(prev => prev.slice(0, -1));
-              setCurrentWord(prev => prev.slice(0, -1));
-              toast({
-                title: "BACKSPACE",
-                description: "Last character deleted",
-                duration: 1000
-              });
-            } else if (gesture === "ENTER") {
-              // New line
-              setDocumentText(prev => prev + "\n");
-              setCurrentWord("");
-              toast({
-                title: "ENTER",
-                description: "New paragraph",
-                duration: 1000
-              });
-            } else if (gesture.length === 1 && /[A-Z]/.test(gesture)) {
-              // Regular letter (A-Z) - ADD WITHOUT SPACE
-              setDocumentText(prev => prev + gesture);
-              setCurrentWord(prev => prev + gesture);
+          // Helper function to add gesture to document
+          const addGestureToDocument = async (gestureText: string) => {
+            if (currentMode) {
+              // SPELLING MODE
+              const gesture = gestureText.toUpperCase();
 
-              try {
-                await supabase
-                  .from('translation_history')
-                  .insert({
+              if (gesture === "SPACE") {
+                setDocumentText(prev => prev + " ");
+                setCurrentWord("");
+                toast({ title: "SPACE", duration: 1000 });
+              } else if (gesture === "BACKSPACE" || gesture === "DELETE") {
+                setDocumentText(prev => prev.slice(0, -1));
+                setCurrentWord(prev => prev.slice(0, -1));
+                toast({ title: "BACKSPACE", duration: 1000 });
+              } else if (gesture === "ENTER") {
+                setDocumentText(prev => prev + "\n");
+                setCurrentWord("");
+                toast({ title: "ENTER", duration: 1000 });
+              } else if (gesture.length === 1 && /[A-Z]/.test(gesture)) {
+                setDocumentText(prev => prev + gesture);
+                setCurrentWord(prev => prev + gesture);
+
+                try {
+                  await supabase.from('translation_history').insert({
                     user_id: user?.id,
                     translation_text: gesture,
                     confidence_score: confidence,
@@ -583,29 +580,21 @@ const Translator = () => {
                     voice_played: voiceEnabled
                   });
 
-                if (voiceEnabled) {
-                  speakText(gesture);
+                  if (voiceEnabled) speakText(gesture);
+                } catch (error) {
+                  console.error('Error saving:', error);
                 }
-              } catch (error) {
-                console.error('Error saving:', error);
               }
-            }
-          } else {
-            // ========== NORMAL MODE: Each gesture = separate word with space ==========
-            const phrase = hand_sign;
+            } else {
+              // NORMAL MODE
+              const phrase = gestureText;
+              setDocumentText(prev => {
+                if (!prev) return phrase;
+                return prev + " " + phrase;
+              });
 
-            setCurrentTranslation(phrase);
-
-            // Add phrase with space (normal behaviour)
-            setDocumentText(prev => {
-              if (!prev) return phrase; // First word, no space before
-              return prev + " " + phrase; // Add space before new word
-            });
-
-            try {
-              await supabase
-                .from('translation_history')
-                .insert({
+              try {
+                await supabase.from('translation_history').insert({
                   user_id: user?.id,
                   translation_text: phrase,
                   confidence_score: confidence,
@@ -613,13 +602,76 @@ const Translator = () => {
                   voice_played: voiceEnabled
                 });
 
-              if (voiceEnabled) {
-                speakText(phrase);
+                if (voiceEnabled) speakText(phrase);
+              } catch (error) {
+                console.error('Error saving:', error);
               }
-            } catch (error) {
-              console.error('Error saving:', error);
             }
+          };
+
+          // ========== AUTO MODE: Smart Hold-to-Confirm ==========
+          if (currentDetectionMode === 'auto' && is_stable) {
+            setCurrentTranslation(hand_sign);
+
+            // Check if this is a new gesture (not the current pending one)
+            if (hand_sign !== pendingGesture) {
+              // Clear any existing timer
+              if (holdTimerRef.current) {
+                clearInterval(holdTimerRef.current);
+              }
+
+              // Start new hold timer
+              setPendingGesture(hand_sign);
+              setIsHolding(true);
+              setHoldProgress(0);
+
+              let progress = 0;
+              const HOLD_DURATION_MS = 1500; // 1.5 seconds to confirm
+              const INTERVAL_MS = 50; // Update every 50ms
+              const INCREMENT = (INTERVAL_MS / HOLD_DURATION_MS) * 100;
+
+              holdTimerRef.current = setInterval(() => {
+                progress += INCREMENT;
+                setHoldProgress(Math.min(progress, 100));
+
+                if (progress >= 100) {
+                  // ✅ CONFIRMED! Add to document
+                  clearInterval(holdTimerRef.current!);
+                  addGestureToDocument(hand_sign);
+
+                  setIsHolding(false);
+                  setHoldProgress(0);
+                  setPendingGesture(null);
+
+                  // Prevent immediate re-detection
+                  lastProcessedGestureRef.current = hand_sign;
+                  lastProcessedTimeRef.current = Date.now();
+
+                  // Success toast
+                  toast({
+                    title: `✓ ${hand_sign}`,
+                    duration: 800
+                  });
+                }
+              }, INTERVAL_MS);
+            }
+          } else if (currentDetectionMode === 'auto' && !is_stable) {
+            // Gesture is unstable - reset timer if it was for a different gesture
+            setCurrentTranslation(hand_sign);
+
+            if (hand_sign !== pendingGesture && holdTimerRef.current) {
+              clearInterval(holdTimerRef.current);
+              setIsHolding(false);
+              setHoldProgress(0);
+              setPendingGesture(null);
+            }
+          } else if (currentDetectionMode === 'manual' && is_stable) {
+            // ========== MANUAL MODE: Show gesture, wait for user confirm ==========
+            setCurrentTranslation(hand_sign);
+            setPendingGesture(hand_sign);
+            setIsHolding(false);
           }
+
         } catch (error) {
           console.error('Error processing gesture event:', error);
         }
@@ -679,6 +731,47 @@ const Translator = () => {
     });
   };
 
+  // Manual confirm button handler
+  const confirmPendingGesture = () => {
+    if (pendingGesture) {
+      const addGestureDirectly = async () => {
+        const currentMode = spellingModeRef.current;
+        const voiceEnabled = voiceEnabledRef.current;
+        const gesture = currentMode ? pendingGesture.toUpperCase() : pendingGesture;
+
+        if (currentMode) {
+          // Spelling mode
+          if (gesture.length === 1 && /[A-Z]/.test(gesture)) {
+            setDocumentText(prev => prev + gesture);
+            setCurrentWord(prev => prev + gesture);
+            if (voiceEnabled) speakText(gesture);
+          }
+        } else {
+          // Normal mode
+          setDocumentText(prev => prev ? prev + " " + gesture : gesture);
+          if (voiceEnabled) speakText(gesture);
+        }
+
+        setPendingGesture(null);
+        lastProcessedGestureRef.current = gesture;
+        lastProcessedTimeRef.current = Date.now();
+
+        toast({
+          title: `✓ ${gesture}`,
+          duration: 800
+        });
+      };
+
+      addGestureDirectly();
+    }
+  };
+
+  // Reject pending gesture
+  const rejectPendingGesture = () => {
+    setPendingGesture(null);
+    setCurrentTranslation("");
+  };
+
   const speakText = (text: string) => {
     if ('speechSynthesis' in window) {
       const utterance = new SpeechSynthesisUtterance(text);
@@ -721,11 +814,33 @@ const Translator = () => {
     }
   };
 
+  // Keyboard shortcuts for manual mode
+  useEffect(() => {
+    const handleKeyPress = (e: KeyboardEvent) => {
+      if (detectionMode === 'manual' && pendingGesture && isTranslating) {
+        if (e.key === ' ' || e.key === 'Spacebar') {
+          e.preventDefault();
+          confirmPendingGesture();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          rejectPendingGesture();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyPress);
+    return () => window.removeEventListener('keydown', handleKeyPress);
+  }, [detectionMode, pendingGesture, isTranslating]);
+
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
       stopCamera();
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
+      }
+      if (holdTimerRef.current) {
+        clearInterval(holdTimerRef.current);
       }
     };
   }, []);
@@ -820,13 +935,73 @@ const Translator = () => {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="min-h-[80px] bg-muted/50 rounded-lg p-4 flex flex-col items-center justify-center">
-                  {currentTranslation ? (
-                    <div className="text-center space-y-2 w-full">
-                      <p className="text-2xl font-bold text-foreground">{currentTranslation}</p>
-                      <Badge variant={confidence >= 90 ? "default" : confidence >= 75 ? "secondary" : "outline"}>
+                {/* 🤖 SMART AI DETECTION DISPLAY */}
+                <div className="min-h-[120px] bg-muted/50 rounded-lg p-4 flex flex-col items-center justify-center">
+                  {isHolding && detectionMode === 'auto' ? (
+                    // Auto mode: Show progress bar
+                    <div className="w-full space-y-3">
+                      <p className="text-2xl font-bold text-foreground text-center animate-pulse">
+                        {currentTranslation}
+                      </p>
+                      <div className="w-full space-y-1">
+                        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3 overflow-hidden">
+                          <div
+                            className="bg-gradient-to-r from-blue-500 to-green-500 h-3 rounded-full transition-all duration-100 ease-linear"
+                            style={{ width: `${holdProgress}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">Hold steady... {Math.floor(holdProgress)}%</span>
+                          <Badge variant="outline" className="text-xs">
+                            {confidence}% • {stabilityPercentage}% stable
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
+                  ) : pendingGesture && detectionMode === 'manual' ? (
+                    // Manual mode: Show confirm/reject buttons
+                    <div className="w-full space-y-3">
+                      <p className="text-2xl font-bold text-foreground text-center">
+                        {currentTranslation}
+                      </p>
+                      <Badge variant={confidence >= 90 ? "default" : confidence >= 75 ? "secondary" : "outline"} className="mx-auto">
                         {confidence}% confidence
                       </Badge>
+                      <div className="flex gap-2 mt-3">
+                        <Button
+                          onClick={confirmPendingGesture}
+                          variant="default"
+                          size="sm"
+                          className="flex-1"
+                        >
+                          <CheckCircle className="h-4 w-4 mr-1" />
+                          Confirm (Space)
+                        </Button>
+                        <Button
+                          onClick={rejectPendingGesture}
+                          variant="outline"
+                          size="sm"
+                          className="flex-1"
+                        >
+                          <X className="h-4 w-4 mr-1" />
+                          Reject (Esc)
+                        </Button>
+                      </div>
+                    </div>
+                  ) : currentTranslation ? (
+                    // Showing current detection
+                    <div className="text-center space-y-2 w-full">
+                      <p className="text-2xl font-bold text-foreground">{currentTranslation}</p>
+                      <div className="flex items-center justify-center gap-2">
+                        <Badge variant={confidence >= 90 ? "default" : confidence >= 75 ? "secondary" : "outline"}>
+                          {confidence}% confidence
+                        </Badge>
+                        {stabilityPercentage > 0 && (
+                          <Badge variant="outline">
+                            {stabilityPercentage}% stable
+                          </Badge>
+                        )}
+                      </div>
                     </div>
                   ) : (
                     <p className="text-sm text-muted-foreground">
@@ -837,6 +1012,27 @@ const Translator = () => {
 
                 {/* Controls */}
                 <div className="space-y-3 pt-2 border-t border-border">
+                  {/* Detection Mode Toggle */}
+                  <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 transition-colors">
+                    <Label htmlFor="detection-mode" className="text-sm cursor-pointer flex items-center gap-2">
+                      <span className="text-lg">🤖</span>
+                      Smart AI Mode
+                    </Label>
+                    <Switch
+                      id="detection-mode"
+                      checked={detectionMode === 'auto'}
+                      onCheckedChange={(checked) => {
+                        setDetectionMode(checked ? 'auto' : 'manual');
+                        toast({
+                          title: checked ? "Smart AI Mode" : "Manual Mode",
+                          description: checked
+                            ? "Hold gesture for 1.5s to confirm"
+                            : "Click button to confirm each gesture"
+                        });
+                      }}
+                      disabled={isTranslating}
+                    />
+                  </div>
                   <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 transition-colors">
                     <Label htmlFor="spelling-mode" className="text-sm cursor-pointer flex items-center gap-2">
                       <SpellCheck className="h-4 w-4" />

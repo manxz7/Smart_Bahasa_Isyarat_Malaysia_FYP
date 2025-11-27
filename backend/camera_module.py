@@ -243,10 +243,15 @@ def run_camera_module_shared(shared_state):
         point_history = deque(maxlen=history_length)
         finger_gesture_history = deque(maxlen=history_length)
 
-        # 🔥 NEW: Cooldown system to prevent rapid re-detection
+        # 🔥 AI STABILITY DETECTION SYSTEM
+        gesture_stability_buffer = deque(maxlen=5)  # Track last 5 frames for stability
+        MIN_CONFIDENCE = 75.0  # Minimum confidence to consider gesture
+        STABILITY_THRESHOLD = 3  # Gesture must appear in 3 out of 5 frames
+
+        # Cooldown system to prevent rapid re-detection
         last_detection_time = 0
         last_detected_gesture = ""
-        COOLDOWN_SECONDS = 2.5  # Wait 2.5 seconds before detecting same gesture again
+        COOLDOWN_SECONDS = 1.5  # Reduced to 1.5s (was 2.5s) for better UX
 
         print("✅ Camera thread started successfully - processing frames...")
 
@@ -351,14 +356,45 @@ def run_camera_module_shared(shared_state):
                         should_update = True
                         last_detection_time = current_time
 
-                    # Only update shared state if we should
-                    if should_update:
+                    # 🤖 AI STABILITY CHECK: Only send if gesture is stable
+                    is_stable = False
+                    stability_percentage = 0
+
+                    if hand_sign_confidence >= MIN_CONFIDENCE:
+                        # Add current gesture to stability buffer
+                        gesture_stability_buffer.append(hand_sign_text)
+
+                        # Count how many times this gesture appears in buffer
+                        current_gesture_count = sum(1 for g in gesture_stability_buffer
+                                                   if g == hand_sign_text)
+
+                        # Calculate stability percentage (0-100%)
+                        stability_percentage = int((current_gesture_count / len(gesture_stability_buffer)) * 100)
+
+                        # Is gesture stable? (appears in 3+ out of 5 frames)
+                        is_stable = current_gesture_count >= STABILITY_THRESHOLD
+
+                    # Only update shared state if we should AND gesture is stable
+                    if should_update and is_stable:
                         shared_state['latest_label'] = {
                             'hand_sign': hand_sign_text,
                             'hand_confidence': round(hand_sign_confidence, 2),
                             'finger_gesture': finger_gesture_text,
                             'finger_confidence': round(finger_gesture_confidence, 2),
-                            'timestamp': current_time
+                            'timestamp': current_time,
+                            'is_stable': True,
+                            'stability_percentage': stability_percentage
+                        }
+                    elif hand_sign_confidence >= MIN_CONFIDENCE and not is_stable:
+                        # Send unstable detection for UI feedback (show progress)
+                        shared_state['latest_label'] = {
+                            'hand_sign': hand_sign_text,
+                            'hand_confidence': round(hand_sign_confidence, 2),
+                            'finger_gesture': finger_gesture_text,
+                            'finger_confidence': round(finger_gesture_confidence, 2),
+                            'timestamp': current_time,
+                            'is_stable': False,
+                            'stability_percentage': stability_percentage
                         }
 
             # Very small sleep to prevent 100% CPU but maintain smooth video
