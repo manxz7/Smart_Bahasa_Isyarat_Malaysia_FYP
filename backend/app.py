@@ -83,24 +83,17 @@ def events():
     """Server-Sent Events (SSE) endpoint - streams label updates."""
     def generate():
         last_sent_label = None
-        last_sent_time = 0
         while True:
             with shared_state['lock']:
                 current_label = shared_state['latest_label'].copy()
 
-            current_time = time.time()
-
-            # Send if label changed OR every 200ms (to send stability updates)
-            should_send = (current_label != last_sent_label) or \
-                         (current_time - last_sent_time > 0.2)
-
-            if should_send:
+            # Only send if label changed
+            if current_label != last_sent_label:
                 data = json.dumps(current_label)
                 yield f"data: {data}\n\n"
                 last_sent_label = current_label
-                last_sent_time = current_time
 
-            time.sleep(0.05)  # Check every 50ms for responsiveness
+            time.sleep(0.1)  # Send updates every 100ms
 
     return Response(generate(), mimetype='text/event-stream')
 
