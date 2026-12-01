@@ -52,13 +52,13 @@ export function validatePasswordStrength(password: string): PasswordStrength {
 
   if (passedChecks < 2) {
     strength = 'weak';
-    message = 'Password terlalu lemah';
+    message = 'Very Weak';
   } else if (passedChecks === 2 || passedChecks === 3) {
     strength = 'medium';
-    message = 'Password sederhana';
+    message = 'Fair';
   } else {
     strength = 'strong';
-    message = 'Password kuat';
+    message = 'Strong';
   }
 
   // Check if all requirements are met
@@ -78,10 +78,10 @@ export function validatePasswordStrength(password: string): PasswordStrength {
  */
 export function getPasswordRequirements(): string[] {
   return [
-    'Minimum 8 karakter',
-    'Sekurang-kurangnya 1 huruf besar (A-Z)',
-    'Sekurang-kurangnya 1 nombor (0-9)',
-    'Sekurang-kurangnya 1 simbol khas (!@#$%^&*)',
+    'At least 8 characters',
+    'At least 1 uppercase letter (A-Z)',
+    'At least 1 number (0-9)',
+    'At least 1 special character (!@#$%^&*)',
   ];
 }
 

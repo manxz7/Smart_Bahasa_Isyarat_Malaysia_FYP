@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      learning_progress: {
+        Row: {
+          id: string
+          user_id: string
+          lesson_id: string
+          category_id: string
+          completed: boolean | null
+          completed_at: string | null
+          created_at: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          lesson_id: string
+          category_id: string
+          completed?: boolean | null
+          completed_at?: string | null
+          created_at?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          lesson_id?: string
+          category_id?: string
+          completed?: boolean | null
+          completed_at?: string | null
+          created_at?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           id: string
@@ -39,6 +72,7 @@ export type Database = {
           created_at?: string
           updated_at?: string
         }
+        Relationships: []
       }
       user_preferences: {
         Row: {
@@ -68,6 +102,7 @@ export type Database = {
           created_at?: string
           updated_at?: string
         }
+        Relationships: []
       }
       translation_history: {
         Row: {
@@ -103,12 +138,13 @@ export type Database = {
           voice_played?: boolean
           created_at?: string
         }
+        Relationships: []
       }
       translation_sessions: {
         Row: {
           id: string
           user_id: string
-          session_name: string | null
+          session_name: string
           started_at: string
           ended_at: string | null
           translation_count: number
@@ -117,7 +153,7 @@ export type Database = {
         Insert: {
           id?: string
           user_id: string
-          session_name?: string | null
+          session_name: string
           started_at?: string
           ended_at?: string | null
           translation_count?: number
@@ -126,12 +162,13 @@ export type Database = {
         Update: {
           id?: string
           user_id?: string
-          session_name?: string | null
+          session_name?: string
           started_at?: string
           ended_at?: string | null
           translation_count?: number
           average_confidence?: number | null
         }
+        Relationships: []
       }
     }
     Views: {
@@ -149,6 +186,7 @@ export type Database = {
           session_name: string
           session_started_at: string | null
         }
+        Relationships: []
       }
     }
     Functions: {

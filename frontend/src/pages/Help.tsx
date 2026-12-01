@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Camera, HandMetal, Volume2, Shield, ArrowLeft, Play, Settings, History } from "lucide-react";
+import { Camera, HandMetal, Volume2, Shield, ArrowLeft, Play, Settings, History, Home } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 const Help = () => {
@@ -24,42 +24,62 @@ const Help = () => {
     },
     {
       icon: Play,
-      title: "Start Translation",
-      description: "Click the play button to begin real-time gesture detection",
-      details: "The system will analyze your hand movements and provide translations"
+      title: "Choose Gesture Mode",
+      description: "Select Static mode (A-Z letter signs) or Dynamic mode (motion gestures)",
+      details: "Static mode recognizes 25 hand positions. Dynamic mode detects motion gestures like Salam, Terima Kasih, Tolong, Ya, and Tidak"
     },
     {
-      icon: Volume2,
-      title: "Listen to Output",
-      description: "Enable voice output to hear translations spoken aloud",
-      details: "Toggle voice settings in the control panel as needed"
+      icon: Settings,
+      title: "Adjust Settings (Optional)",
+      description: "Fine-tune confidence thresholds and motion sensitivity for optimal accuracy",
+      details: "Use the sliders in the Translator page to adjust detection sensitivity in real-time"
+    },
+    {
+      icon: Play,
+      title: "Start Translation",
+      description: "Click the play button to begin real-time gesture detection",
+      details: "The system will analyze your hand movements and provide translations with confidence scores"
+    },
+    {
+      icon: History,
+      title: "View Translation History",
+      description: "Check your past translations and save important ones",
+      details: "Access your translation history anytime from the History page"
     }
   ];
 
   const faqs = [
     {
-      question: "Why is my sign not being detected?",
-      answer: "Make sure you have good lighting, your hands are clearly visible, and you're performing the gestures slowly and distinctly. Check that your camera is working properly and positioned correctly."
+      question: "What's the difference between Static and Dynamic modes?",
+      answer: "Static mode recognizes 25 hand position gestures (A-Z alphabet signs). Dynamic mode detects motion-based gestures like Salam, Terima Kasih, Tolong, Ya, and Tidak. Choose the mode based on the type of gesture you want to perform."
     },
     {
-      question: "How accurate is the translation?",
-      answer: "Our AI model achieves high accuracy rates, typically 85-95% depending on lighting conditions and gesture clarity. The confidence score is displayed with each translation."
+      question: "How do I adjust detection sensitivity?",
+      answer: "Use the confidence threshold sliders in the Translator page. Static Confidence (50-95%) controls letter sign detection. LSTM Confidence (10-60%) controls dynamic gesture detection. Higher values require more certainty before showing results. Motion Sensitivity (3-15 pixels) controls how much hand movement is needed to trigger dynamic gesture analysis."
+    },
+    {
+      question: "Why is motion detection slow or not triggering?",
+      answer: "If 'Analyzing motion...' appears slowly, lower the Motion Sensitivity threshold in settings. The system requires clear hand movement to detect dynamic gestures. Try making larger, more deliberate motions, or reduce the sensitivity to 4-6 pixels for faster response."
+    },
+    {
+      question: "How can I improve gesture accuracy?",
+      answer: "1) Ensure good lighting and clear background. 2) Adjust confidence thresholds - increase for fewer false positives, decrease for more detections. 3) For static gestures, hold hand positions steady. 4) For dynamic gestures, perform clear, deliberate motions. 5) Keep hands within camera frame at all times."
+    },
+    {
+      question: "How many gestures are supported?",
+      answer: "The system supports 25 static gestures (A-Z alphabet signs, excluding duplicate J) and 5 dynamic motion gestures (Salam, Terima Kasih, Tolong, Ya, Tidak). All gestures are based on Bahasa Isyarat Malaysia (BIM) sign language."
+    },
+    {
+      question: "What do the confidence scores mean?",
+      answer: "Confidence scores (0-100%) indicate how certain the AI is about the detected gesture. Higher scores mean more accurate detection. You can adjust the minimum confidence threshold in settings - higher thresholds reduce false positives but may miss some gestures."
     },
     {
       question: "Can I use this system in low light conditions?",
-      answer: "For best results, use the system in well-lit conditions. Poor lighting can significantly affect detection accuracy. Consider using additional lighting if needed."
+      answer: "For best results, use the system in well-lit conditions. Poor lighting can significantly affect detection accuracy. Consider using additional lighting if needed. You can also lower confidence thresholds to compensate for difficult lighting, but this may increase false positives."
     },
     {
       question: "Is my data secure and private?",
-      answer: "Yes, all translation data is encrypted and stored securely. We follow strict privacy guidelines and your video feed is processed locally when possible."
-    },
-    {
-      question: "What sign language variants are supported?",
-      answer: "Currently, the system supports Bahasa Isyarat Malaysia (BIM). We're working on expanding support for additional sign language variants."
-    },
-    {
-      question: "How do I improve translation accuracy?",
-      answer: "Ensure good lighting, maintain steady hand positions, perform gestures slowly and clearly, and keep your hands within the camera frame at all times."
+      answer: "Yes, all translation data is encrypted and stored securely. We follow strict privacy guidelines and your video feed is processed locally when possible. The backend uses MediaPipe for hand tracking and TensorFlow Lite models for gesture recognition."
     }
   ];
 
@@ -71,8 +91,8 @@ const Help = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
               <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Back
+                <Home className="w-4 h-4 mr-2" />
+                Home
               </Button>
               <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-green-600 rounded-lg flex items-center justify-center">
                 <Camera className="w-6 h-6 text-white" />
@@ -152,6 +172,110 @@ const Help = () => {
                   </div>
                   <h3 className="font-semibold text-gray-800 mb-2">Camera Position</h3>
                   <p className="text-sm text-gray-600">Position camera at chest level for optimal hand tracking</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Gesture Modes Section */}
+          <Card className="border-0 shadow-lg mb-8">
+            <CardHeader>
+              <CardTitle className="text-2xl text-gray-800">Understanding Gesture Modes</CardTitle>
+              <CardDescription>Learn about static and dynamic gesture detection</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid md:grid-cols-2 gap-6">
+                <div className="bg-blue-50 p-6 rounded-lg border-2 border-blue-200">
+                  <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center mb-4">
+                    <HandMetal className="w-6 h-6 text-white" />
+                  </div>
+                  <h3 className="font-semibold text-gray-800 mb-3 text-lg">Static Mode</h3>
+                  <p className="text-sm text-gray-600 mb-3">Recognizes hand position gestures - alphabet letters and symbols</p>
+                  <div className="space-y-2 text-sm text-gray-700">
+                    <p><strong>Supported Gestures:</strong> 25 hand positions (A-Z alphabet signs, excluding duplicate J)</p>
+                    <p><strong>How it works:</strong> Hold your hand in the sign position steadily</p>
+                    <p><strong>Use for:</strong> Spelling words letter by letter</p>
+                    <p><strong>Detection:</strong> Uses Keypoint Classifier analyzing hand landmark positions</p>
+                  </div>
+                </div>
+
+                <div className="bg-green-50 p-6 rounded-lg border-2 border-green-200">
+                  <div className="w-12 h-12 bg-green-600 rounded-xl flex items-center justify-center mb-4">
+                    <Play className="w-6 h-6 text-white" />
+                  </div>
+                  <h3 className="font-semibold text-gray-800 mb-3 text-lg">Dynamic Mode</h3>
+                  <p className="text-sm text-gray-600 mb-3">Recognizes motion-based gestures - complete words or phrases</p>
+                  <div className="space-y-2 text-sm text-gray-700">
+                    <p><strong>Supported Gestures:</strong> 5 motion gestures (Salam, Terima Kasih, Tolong, Ya, Tidak)</p>
+                    <p><strong>How it works:</strong> Perform the gesture motion - system shows "Analyzing motion..." when detecting</p>
+                    <p><strong>Use for:</strong> Common phrases and greetings</p>
+                    <p><strong>Detection:</strong> Uses LSTM Classifier analyzing fingertip movement trajectory over time</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 bg-gray-50 p-4 rounded-lg">
+                <h3 className="font-semibold text-gray-800 mb-2">Switching Between Modes</h3>
+                <p className="text-sm text-gray-600">In the Translator page, use the mode toggle button to switch between Static and Dynamic modes. Each mode uses different AI models optimized for that specific type of gesture detection.</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Settings & Calibration Section */}
+          <Card className="border-0 shadow-lg mb-8">
+            <CardHeader>
+              <CardTitle className="text-2xl text-gray-800">Settings & Calibration</CardTitle>
+              <CardDescription>Fine-tune detection sensitivity for optimal performance</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-6">
+                <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                  <h3 className="font-semibold text-gray-800 mb-3 flex items-center">
+                    <Settings className="w-5 h-5 mr-2 text-blue-600" />
+                    Static Confidence Threshold (50-95%)
+                  </h3>
+                  <p className="text-sm text-gray-600 mb-2">Controls detection sensitivity for static hand position gestures (A-Z alphabet signs).</p>
+                  <ul className="text-sm text-gray-600 space-y-1 ml-4">
+                    <li>• <strong>Higher (80-95%):</strong> More accurate, fewer false positives, may miss some gestures</li>
+                    <li>• <strong>Lower (50-70%):</strong> More detections, may have false positives</li>
+                    <li>• <strong>Recommended:</strong> 80% for balanced performance</li>
+                  </ul>
+                </div>
+
+                <div className="bg-green-50 p-4 rounded-lg border border-green-200">
+                  <h3 className="font-semibold text-gray-800 mb-3 flex items-center">
+                    <Settings className="w-5 h-5 mr-2 text-green-600" />
+                    LSTM Confidence Threshold (10-60%)
+                  </h3>
+                  <p className="text-sm text-gray-600 mb-2">Controls detection sensitivity for dynamic motion gestures (Salam, Terima Kasih, etc.).</p>
+                  <ul className="text-sm text-gray-600 space-y-1 ml-4">
+                    <li>• <strong>Higher (40-60%):</strong> More confident predictions, fewer false positives</li>
+                    <li>• <strong>Lower (10-25%):</strong> More sensitive, catches more gestures, may have false positives</li>
+                    <li>• <strong>Recommended:</strong> 30% for balanced performance</li>
+                  </ul>
+                </div>
+
+                <div className="bg-purple-50 p-4 rounded-lg border border-purple-200">
+                  <h3 className="font-semibold text-gray-800 mb-3 flex items-center">
+                    <Settings className="w-5 h-5 mr-2 text-purple-600" />
+                    Motion Sensitivity (3-15 pixels)
+                  </h3>
+                  <p className="text-sm text-gray-600 mb-2">Controls how much hand movement is needed to trigger dynamic gesture analysis.</p>
+                  <ul className="text-sm text-gray-600 space-y-1 ml-4">
+                    <li>• <strong>Lower (4-6px):</strong> Very responsive, detects quick movements, optimized for fast gestures</li>
+                    <li>• <strong>Higher (8-12px):</strong> Requires larger movements, reduces false triggers from hand tremors</li>
+                    <li>• <strong>Recommended:</strong> 6 pixels for optimal response time (~133ms)</li>
+                  </ul>
+                </div>
+
+                <div className="bg-gray-50 p-4 rounded-lg">
+                  <h3 className="font-semibold text-gray-800 mb-2">How to Adjust Settings</h3>
+                  <p className="text-sm text-gray-600 mb-2">You can adjust these settings in two ways:</p>
+                  <ol className="text-sm text-gray-600 space-y-1 ml-4">
+                    <li><strong>1. In Translator Page:</strong> Use the sliders in the control panel while translating (settings sync to backend automatically)</li>
+                    <li><strong>2. In Settings Page:</strong> Open backend/settings_test.html for a dedicated settings interface</li>
+                  </ol>
+                  <p className="text-sm text-gray-500 mt-3 italic">💡 Tip: Adjustments take effect immediately without restarting!</p>
                 </div>
               </div>
             </CardContent>

@@ -1,11 +1,16 @@
 # Backend Flask Server Dependencies
 flask>=2.3.0
 flask-cors>=4.0.0
+Flask-Limiter>=4.1.0
+python-dotenv>=1.0.0
 
 # Computer Vision & ML
 opencv-python>=4.8.0
-mediapipe>=0.10.0
+mediapipe==0.9.3.0
 tensorflow>=2.13.0
+
+# Google Gemini AI (Text-to-Speech)
+google-genai>=0.2.0
 
 # Data Processing
 numpy>=1.24.0

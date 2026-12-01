@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Camera, Search, Download, Trash2, Calendar, Clock, Volume2, ArrowLeft, User } from "lucide-react";
+import { Camera, Search, Download, Trash2, Calendar, Clock, Volume2, ArrowLeft, User, Home, FileText } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { fetchTranslationHistoryWithSessions, clearTranslationHistory, getUserStatistics } from "@/lib/database";
@@ -112,7 +113,7 @@ const History = () => {
     }
   };
 
-  const exportHistory = () => {
+  const exportToCSV = () => {
     const csvContent = [
       ['Translation', 'Timestamp', 'Confidence', 'Voice Played', 'Session'],
       ...filteredHistory.map(item => [
@@ -138,6 +139,338 @@ const History = () => {
     });
   };
 
+  const exportToPDF = async () => {
+    try {
+      // Dynamically import jsPDF to avoid bundle bloat
+      const { jsPDF } = await import('jspdf');
+
+      const doc = new jsPDF();
+
+      // Title
+      doc.setFontSize(18);
+      doc.setFont('helvetica', 'bold');
+      doc.text('BIM Sign Language Translation History', 20, 20);
+
+      // Date
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Generated: ${new Date().toLocaleString()}`, 20, 30);
+
+      // Statistics
+      doc.setFontSize(12);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Statistics:', 20, 40);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.text(`Total Translations: ${statistics.totalTranslations}`, 20, 47);
+      doc.text(`Average Confidence: ${statistics.avgConfidence}%`, 20, 54);
+
+      // Translations as paragraph
+      doc.setFontSize(12);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Translated Text:', 20, 67);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+
+      // Combine all translations into a paragraph
+      const translationText = filteredHistory
+        .map(item => item.translation)
+        .join(' ');
+
+      // Split text to fit page width (max 170 units width)
+      const splitText = doc.splitTextToSize(translationText, 170);
+
+      // Add text starting from y position 75
+      let yPosition = 75;
+      const lineHeight = 7;
+      const pageHeight = doc.internal.pageSize.height;
+      const bottomMargin = 20;
+
+      splitText.forEach((line: string) => {
+        // Check if we need a new page
+        if (yPosition + lineHeight > pageHeight - bottomMargin) {
+          doc.addPage();
+          yPosition = 20; // Reset to top of new page
+        }
+
+        doc.text(line, 20, yPosition);
+        yPosition += lineHeight;
+      });
+
+      // Save the PDF
+      doc.save(`translation-history-${new Date().toISOString().split('T')[0]}.pdf`);
+
+      toast({
+        title: "Export Complete",
+        description: "History exported to PDF file",
+      });
+    } catch (error) {
+      console.error('Error exporting PDF:', error);
+      toast({
+        title: "Export Failed",
+        description: "Failed to export PDF. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Export as Plain Text (.txt)
+  const exportToTXT = () => {
+    let txtContent = `BIM Sign Language Translation History\n`;
+    txtContent += `Generated: ${new Date().toLocaleString()}\n`;
+    txtContent += `\n${'='.repeat(60)}\n\n`;
+
+    txtContent += `STATISTICS:\n`;
+    txtContent += `Total Translations: ${statistics.totalTranslations}\n`;
+    txtContent += `Voice Outputs: ${statistics.voiceOutputs}\n`;
+    txtContent += `Average Confidence: ${statistics.avgConfidence}%\n`;
+    txtContent += `\n${'='.repeat(60)}\n\n`;
+
+    txtContent += `TRANSLATED TEXT:\n\n`;
+    txtContent += filteredHistory.map(item => item.translation).join(' ');
+
+    txtContent += `\n\n${'='.repeat(60)}\n\n`;
+    txtContent += `DETAILED RECORDS:\n\n`;
+
+    filteredHistory.forEach((item, index) => {
+      txtContent += `${index + 1}. ${item.translation}\n`;
+      txtContent += `   Time: ${item.timestamp}\n`;
+      txtContent += `   Confidence: ${item.confidence}%\n`;
+      txtContent += `   Voice: ${item.voicePlayed ? 'Yes' : 'No'}\n`;
+      txtContent += `   Session: ${item.session}\n\n`;
+    });
+
+    const blob = new Blob([txtContent], { type: 'text/plain;charset=utf-8' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `translation-history-${new Date().toISOString().split('T')[0]}.txt`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+
+    toast({
+      title: "Export Complete",
+      description: "History exported to TXT file",
+    });
+  };
+
+  // Export as JSON
+  const exportToJSON = () => {
+    const jsonData = {
+      exportDate: new Date().toISOString(),
+      statistics: {
+        totalTranslations: statistics.totalTranslations,
+        voiceOutputs: statistics.voiceOutputs,
+        avgConfidence: statistics.avgConfidence
+      },
+      translations: filteredHistory.map(item => ({
+        id: item.id,
+        translation: item.translation,
+        timestamp: item.timestamp,
+        confidence: item.confidence,
+        voicePlayed: item.voicePlayed,
+        session: item.session
+      }))
+    };
+
+    const jsonString = JSON.stringify(jsonData, null, 2);
+    const blob = new Blob([jsonString], { type: 'application/json' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `translation-history-${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+
+    toast({
+      title: "Export Complete",
+      description: "History exported to JSON file",
+    });
+  };
+
+  // Export as Markdown (.md)
+  const exportToMarkdown = () => {
+    let mdContent = `# BIM Sign Language Translation History\n\n`;
+    mdContent += `**Generated:** ${new Date().toLocaleString()}\n\n`;
+    mdContent += `---\n\n`;
+
+    mdContent += `## 📊 Statistics\n\n`;
+    mdContent += `- **Total Translations:** ${statistics.totalTranslations}\n`;
+    mdContent += `- **Voice Outputs:** ${statistics.voiceOutputs}\n`;
+    mdContent += `- **Average Confidence:** ${statistics.avgConfidence}%\n\n`;
+    mdContent += `---\n\n`;
+
+    mdContent += `## 📝 Translated Text\n\n`;
+    mdContent += filteredHistory.map(item => item.translation).join(' ');
+    mdContent += `\n\n---\n\n`;
+
+    mdContent += `## 🗂️ Detailed Records\n\n`;
+
+    filteredHistory.forEach((item, index) => {
+      mdContent += `### ${index + 1}. ${item.translation}\n\n`;
+      mdContent += `- **Time:** ${item.timestamp}\n`;
+      mdContent += `- **Confidence:** ${item.confidence}%\n`;
+      mdContent += `- **Voice:** ${item.voicePlayed ? '✅ Yes' : '❌ No'}\n`;
+      mdContent += `- **Session:** ${item.session}\n\n`;
+    });
+
+    const blob = new Blob([mdContent], { type: 'text/markdown;charset=utf-8' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `translation-history-${new Date().toISOString().split('T')[0]}.md`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+
+    toast({
+      title: "Export Complete",
+      description: "History exported to Markdown file",
+    });
+  };
+
+  // Export as Word Document (.docx)
+  const exportToDOCX = async () => {
+    try {
+      // Dynamically import docx library
+      const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } = await import('docx');
+
+      // Create document
+      const doc = new Document({
+        sections: [{
+          properties: {},
+          children: [
+            // Title
+            new Paragraph({
+              text: "BIM Sign Language Translation History",
+              heading: HeadingLevel.HEADING_1,
+              alignment: AlignmentType.CENTER,
+              spacing: { after: 200 }
+            }),
+
+            // Date
+            new Paragraph({
+              children: [
+                new TextRun({
+                  text: `Generated: ${new Date().toLocaleString()}`,
+                  italics: true
+                })
+              ],
+              alignment: AlignmentType.CENTER,
+              spacing: { after: 400 }
+            }),
+
+            // Statistics Section
+            new Paragraph({
+              text: "Statistics",
+              heading: HeadingLevel.HEADING_2,
+              spacing: { before: 200, after: 200 }
+            }),
+            new Paragraph({
+              children: [
+                new TextRun({ text: "Total Translations: ", bold: true }),
+                new TextRun({ text: `${statistics.totalTranslations}` })
+              ],
+              spacing: { after: 100 }
+            }),
+            new Paragraph({
+              children: [
+                new TextRun({ text: "Voice Outputs: ", bold: true }),
+                new TextRun({ text: `${statistics.voiceOutputs}` })
+              ],
+              spacing: { after: 100 }
+            }),
+            new Paragraph({
+              children: [
+                new TextRun({ text: "Average Confidence: ", bold: true }),
+                new TextRun({ text: `${statistics.avgConfidence}%` })
+              ],
+              spacing: { after: 400 }
+            }),
+
+            // Translated Text Section
+            new Paragraph({
+              text: "Translated Text",
+              heading: HeadingLevel.HEADING_2,
+              spacing: { before: 200, after: 200 }
+            }),
+            new Paragraph({
+              text: filteredHistory.map(item => item.translation).join(' '),
+              spacing: { after: 400 }
+            }),
+
+            // Detailed Records Section
+            new Paragraph({
+              text: "Detailed Records",
+              heading: HeadingLevel.HEADING_2,
+              spacing: { before: 200, after: 200 }
+            }),
+
+            // Add each translation record
+            ...filteredHistory.flatMap((item, index) => [
+              new Paragraph({
+                children: [
+                  new TextRun({ text: `${index + 1}. `, bold: true }),
+                  new TextRun({ text: item.translation, bold: true })
+                ],
+                spacing: { before: 200, after: 100 }
+              }),
+              new Paragraph({
+                children: [
+                  new TextRun({ text: "Time: " }),
+                  new TextRun({ text: item.timestamp })
+                ],
+                spacing: { after: 50 }
+              }),
+              new Paragraph({
+                children: [
+                  new TextRun({ text: "Confidence: " }),
+                  new TextRun({ text: `${item.confidence}%` })
+                ],
+                spacing: { after: 50 }
+              }),
+              new Paragraph({
+                children: [
+                  new TextRun({ text: "Voice: " }),
+                  new TextRun({ text: item.voicePlayed ? 'Yes' : 'No' })
+                ],
+                spacing: { after: 50 }
+              }),
+              new Paragraph({
+                children: [
+                  new TextRun({ text: "Session: " }),
+                  new TextRun({ text: item.session })
+                ],
+                spacing: { after: 100 }
+              })
+            ])
+          ]
+        }]
+      });
+
+      // Generate and download
+      const blob = await Packer.toBlob(doc);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `translation-history-${new Date().toISOString().split('T')[0]}.docx`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+
+      toast({
+        title: "Export Complete",
+        description: "History exported to Word document",
+      });
+    } catch (error) {
+      console.error('Error exporting DOCX:', error);
+      toast({
+        title: "Export Failed",
+        description: "Failed to export Word document. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50">
       {/* Navigation Header */}
@@ -145,6 +478,10 @@ const History = () => {
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
+              <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
+                <Home className="w-4 h-4 mr-2" />
+                Home
+              </Button>
               <Button variant="ghost" size="sm" onClick={() => navigate('/translator')}>
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 Back
@@ -158,10 +495,65 @@ const History = () => {
               </div>
             </div>
             <div className="flex items-center space-x-3">
-              <Button variant="outline" size="sm" onClick={exportHistory}>
-                <Download className="w-4 h-4 mr-2" />
-                Export
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    <Download className="w-4 h-4 mr-2" />
+                    Export
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-64">
+                  <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
+                    📄 Document Formats
+                  </div>
+                  <DropdownMenuItem onClick={exportToPDF}>
+                    <FileText className="w-4 h-4 mr-2" />
+                    <div className="flex flex-col">
+                      <span>PDF Document</span>
+                      <span className="text-xs text-muted-foreground">Formatted paragraph</span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={exportToDOCX}>
+                    <FileText className="w-4 h-4 mr-2 text-blue-600" />
+                    <div className="flex flex-col">
+                      <span>Word Document (.docx)</span>
+                      <span className="text-xs text-muted-foreground">Professional format</span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={exportToMarkdown}>
+                    <FileText className="w-4 h-4 mr-2 text-purple-600" />
+                    <div className="flex flex-col">
+                      <span>Markdown (.md)</span>
+                      <span className="text-xs text-muted-foreground">For documentation</span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={exportToTXT}>
+                    <FileText className="w-4 h-4 mr-2 text-gray-600" />
+                    <div className="flex flex-col">
+                      <span>Plain Text (.txt)</span>
+                      <span className="text-xs text-muted-foreground">Simple format</span>
+                    </div>
+                  </DropdownMenuItem>
+
+                  <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground mt-2 border-t">
+                    📊 Data Formats
+                  </div>
+                  <DropdownMenuItem onClick={exportToCSV}>
+                    <Download className="w-4 h-4 mr-2 text-green-600" />
+                    <div className="flex flex-col">
+                      <span>CSV Spreadsheet</span>
+                      <span className="text-xs text-muted-foreground">For Excel/Sheets</span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={exportToJSON}>
+                    <Download className="w-4 h-4 mr-2 text-orange-600" />
+                    <div className="flex flex-col">
+                      <span>JSON Data</span>
+                      <span className="text-xs text-muted-foreground">For developers</span>
+                    </div>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         </div>

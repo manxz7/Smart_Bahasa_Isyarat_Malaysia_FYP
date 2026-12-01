@@ -1,0 +1,48 @@
+version: '3.9'
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fyp-backend
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - FLASK_APP=app.py
+    volumes:
+      - ./backend:/app
+    restart: unless-stopped
+    # Uncomment kalau ada database requirements
+    # depends_on:
+    #   - database
+
+  # UNCOMMENT ini kalau nak guna PostgreSQL database
+  # database:
+  #   image: postgres:15
+  #   container_name: fyp-database
+  #   environment:
+  #     - POSTGRES_USER=fyp_user
+  #     - POSTGRES_PASSWORD=fyp_password
+  #     - POSTGRES_DB=fyp_db
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+  #   restart: unless-stopped
+
+  # UNCOMMENT ini kalau nak run frontend dalam Docker
+  # frontend:
+  #   build:
+  #     context: ./frontend
+  #     dockerfile: Dockerfile
+  #   container_name: fyp-frontend
+  #   ports:
+  #     - "3000:3000"
+  #   depends_on:
+  #     - backend
+  #   restart: unless-stopped
+
+# volumes:
+#   postgres_data:

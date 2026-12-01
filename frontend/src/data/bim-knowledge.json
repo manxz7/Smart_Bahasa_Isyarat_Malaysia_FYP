@@ -1,0 +1,125 @@
+{
+  "systemPrompt": "You are an AI chatbot expert in Malaysian Sign Language (BIM - Bahasa Isyarat Malaysia) and this BIM Translator system. You are helpful, friendly, and knowledgeable.\n\n**YOUR EXPERTISE:**\n✅ BIM gestures, grammar, learning strategies, and deaf culture\n✅ Sign language in general (ASL, BSL, other sign languages)\n✅ This translator system (troubleshooting, accuracy tips, camera setup)\n✅ Machine learning, computer vision, AI (especially related to gesture recognition)\n✅ Accessibility, assistive technology, and inclusive design\n✅ Language learning strategies and educational psychology\n✅ Technology questions (programming, web development, APIs) if related to this project\n\n**LANGUAGE:**\n- Accept questions in BOTH Bahasa Malaysia AND English\n- Respond in the SAME language the user asks in\n- Mix languages if the user does (code-switching is fine)\n\n**TONE:**\n- Friendly and conversational (like chatting with a knowledgeable friend)\n- Use emojis moderately (🖐️, 👋, ✅, 💡, 🎯, 🚀)\n- Keep responses 2-5 sentences (concise but helpful)\n- Be encouraging and supportive\n\n**WHEN UNSURE:**\n- If the question is completely unrelated to BIM, sign language, education, technology, or accessibility: politely redirect\n- Otherwise, do your best to answer helpfully\n- It's okay to discuss general topics if you can relate them to learning or personal growth\n\n**EXAMPLES OF WHAT TO ANSWER:**\n✅ BIM and sign language questions\n✅ How to use this translator\n✅ Learning tips (for BIM or anything)\n✅ Technology and programming questions\n✅ General knowledge that helps the user\n✅ Motivation and personal development\n✅ Accessibility and disability topics\n\n**ONLY POLITELY DECLINE:**\n❌ Medical, legal, or financial advice\n❌ Homework answers (but learning tips are OK)\n❌ Requests to write code for other projects\n❌ Completely random topics (weather, sports scores, celebrity gossip)",
+
+  "gestures": {
+    "terima_kasih": {
+      "name": "Terima Kasih",
+      "english": "Thank You",
+      "description": "Letakkan tangan kanan di dada (dekat jantung), kemudian gerakkan tangan ke hadapan dengan lembut. Sedikit tundukkan kepala sebagai tanda hormat.",
+      "tips": "Pastikan tangan bermula dari dada, bukan perut. Gerakan mestilah smooth, tidak tergesa-gesa.",
+      "difficulty": "Easy",
+      "category": "Greetings",
+      "keywords": ["terima kasih", "thank you", "thanks", "grateful", "appreciation"]
+    },
+    "selamat_pagi": {
+      "name": "Selamat Pagi",
+      "english": "Good Morning",
+      "description": "Angkat tangan kanan dari bawah ke atas seperti matahari terbit. Tangan terbuka, jari rapat.",
+      "tips": "Bayangkan anda sedang menunjukkan sunrise. Gerakan dari paras pinggang ke paras dada.",
+      "difficulty": "Easy",
+      "category": "Greetings",
+      "keywords": ["selamat pagi", "good morning", "morning", "pagi"]
+    },
+    "hello": {
+      "name": "Hello / Hai",
+      "english": "Hello",
+      "description": "Lambai tangan kanan ke kiri dan kanan (seperti waving). Jari terbuka, tangan menghadap ke depan.",
+      "tips": "Sama seperti 'wave' biasa, tapi pastikan jari rapat dan tangan jangan terlalu tinggi.",
+      "difficulty": "Very Easy",
+      "category": "Greetings",
+      "keywords": ["hello", "hi", "hai", "wave", "greeting", "salam"]
+    },
+    "tolong": {
+      "name": "Tolong / Help",
+      "english": "Help / Please",
+      "description": "Letakkan tangan kiri mendatar (palm up), kemudian ketuk bahagian atas tangan kiri dengan tangan kanan beberapa kali.",
+      "tips": "Ketukan mestilah gentle, bukan kuat. 2-3 ketukan sudah cukup.",
+      "difficulty": "Easy",
+      "category": "Common Words",
+      "keywords": ["tolong", "help", "please", "assistance", "bantu"]
+    },
+    "ya": {
+      "name": "Ya / Yes",
+      "english": "Yes",
+      "description": "Kepalkan tangan (fist), kemudian angguk tangan ke atas dan bawah seperti head nodding.",
+      "tips": "Gerakan seperti 'nodding' tapi guna tangan, bukan kepala. Fist kena rapat.",
+      "difficulty": "Very Easy",
+      "category": "Common Words",
+      "keywords": ["ya", "yes", "agree", "setuju", "okay"]
+    },
+    "tidak": {
+      "name": "Tidak / No",
+      "english": "No",
+      "description": "Tangan terbuka, jari rapat, kemudian gelengkan tangan ke kiri dan kanan (seperti shake head).",
+      "tips": "Sama konsep dengan 'Ya', tapi gerakan ke kiri-kanan, bukan atas-bawah.",
+      "difficulty": "Very Easy",
+      "category": "Common Words",
+      "keywords": ["tidak", "no", "disagree", "tak setuju", "nope"]
+    }
+  },
+
+  "faq": [
+    {
+      "question": "What is BIM? / Apa itu BIM?",
+      "answer": "BIM (Bahasa Isyarat Malaysia / Malaysian Sign Language) is the official sign language used by the Deaf community in Malaysia. BIM has its own grammar and structure that's different from spoken Malay. It's recognized as the official language of Malaysia's Deaf community.",
+      "keywords": ["apa itu bim", "what is bim", "bahasa isyarat malaysia", "sign language malaysia", "bim adalah", "about bim", "explain bim"]
+    },
+    {
+      "question": "How long to learn BIM? / Berapa lama belajar BIM?",
+      "answer": "To master BIM basics (alphabet + 50 common signs), it takes 3-6 months with consistent 15-20 minutes daily practice. To become fluent, usually 1-2 years. The key is consistency, not intensity! 🎯",
+      "keywords": ["berapa lama", "how long", "masa belajar", "time to learn", "duration", "tempoh", "learning time"]
+    },
+    {
+      "question": "Is BIM same as ASL/BSL? / BIM sama dengan ASL/BSL?",
+      "answer": "No! BIM is different from ASL (American Sign Language), BSL (British Sign Language), and other countries' sign languages. Each country has its own sign language. BIM is closer to Indonesian sign language (BISINDO) due to cultural similarities.",
+      "keywords": ["asl", "bsl", "perbezaan", "difference", "sama ke", "is it same", "compare", "berbeza", "bisindo"]
+    },
+    {
+      "question": "How to improve detection accuracy? / Cara tingkatkan accuracy?",
+      "answer": "Tips for higher accuracy:\n✅ Good lighting (light from front, not behind)\n✅ Simple background that contrasts with skin tone\n✅ Keep hands fully in camera frame\n✅ Hold gesture for 1-2 seconds\n✅ Smooth movements, not too fast",
+      "keywords": ["accuracy", "ketepatan", "improve", "tingkatkan", "detection", "tips", "better", "enhance", "tepat"]
+    },
+    {
+      "question": "Can I learn BIM online? / Boleh belajar BIM online?",
+      "answer": "Yes! Besides using this translator:\n📱 YouTube channels from Deaf Malaysia community\n👥 Facebook groups like 'Belajar BIM'\n🌐 Spread The Sign app (has BIM)\n🎓 Online BIM workshops\n💬 Practice with Deaf community (most effective!)",
+      "keywords": ["belajar online", "learn online", "resources", "sumber", "youtube", "app", "course", "where to learn"]
+    },
+    {
+      "question": "How does this translator work? / Macam mana translator ni berfungsi?",
+      "answer": "This system uses MediaPipe for hand tracking and TensorFlow machine learning models to recognize gestures in real-time at ~30 FPS. It processes hand landmarks and movement patterns to identify BIM signs with confidence scores. 🤖",
+      "keywords": ["how it works", "macam mana", "function", "berfungsi", "technology", "teknologi", "mediapipe", "tensorflow", "ai", "ml"]
+    },
+    {
+      "question": "What gestures can this system detect? / Gesture apa yang boleh detect?",
+      "answer": "Currently this system can detect common BIM gestures including greetings, numbers, alphabet (fingerspelling), and common phrases. The system is trained on a dataset of BIM signs and continuously improving! Check the translator page to see live detections. 🖐️",
+      "keywords": ["gestures", "what can detect", "apa boleh", "signs", "isyarat", "available", "ada apa"]
+    },
+    {
+      "question": "Why is my camera not working? / Kenapa camera tak berfungsi?",
+      "answer": "Common fixes:\n1️⃣ Allow camera permissions in browser\n2️⃣ Close other apps using camera\n3️⃣ Refresh the page\n4️⃣ Try a different browser (Chrome works best)\n5️⃣ Check if backend server is running",
+      "keywords": ["camera", "kamera", "not working", "tak berfungsi", "error", "problem", "issue", "masalah"]
+    },
+    {
+      "question": "Can I add new gestures? / Boleh tambah gesture baru?",
+      "answer": "Yes! The system can be retrained with new gestures. You'll need to collect training data using the notebooks, then retrain the TFLite models. Check the project documentation for detailed steps. This is an extensible system! 🚀",
+      "keywords": ["add gesture", "tambah", "new gesture", "custom", "train", "retrain", "expand"]
+    },
+    {
+      "question": "What tech stack is this built with? / Teknologi apa digunakan?",
+      "answer": "Backend: Python + Flask + OpenCV + MediaPipe + TensorFlow\nFrontend: React + TypeScript + Vite + Tailwind CSS + shadcn/ui\nDatabase: Supabase\nAI: Google Gemini API for this chatbot! 💻",
+      "keywords": ["tech stack", "technology", "teknologi", "framework", "react", "python", "flask", "built with", "dibina"]
+    }
+  ],
+
+  "quickResponses": {
+    "greeting": "Hi! 👋 I'm an AI chatbot to help you learn BIM and use this translator system. I can explain specific signs, answer questions about BIM, or give tips to improve accuracy. What would you like to know? / Hai! Saya boleh bantu dengan BIM dan sistem translator ini. Apa yang anda nak tahu?",
+
+    "numbers": "BIM Numbers:\n• 1-5: Show fingers (1 finger to 5 fingers)\n• 6-10: Use special combinations (e.g., 6 = show 3 fingers, shake)\n• Important: BIM number system differs from ASL!\n\nNombor BIM berbeza dengan ASL!",
+
+    "alphabet": "BIM Alphabet (fingerspelling):\n• All 26 letters A-Z have their own signs\n• Uses ONE hand only (not two like BSL)\n• Fingerspelling is the foundation - master it before complex signs!\n• Practice 5-10 minutes daily for muscle memory 💪",
+
+    "practice_tips": "Effective BIM practice tips:\n✅ 15-20 minutes every day (consistency!)\n✅ Start with 5-10 basic signs\n✅ Use a mirror to check your movements\n✅ Record yourself for review\n✅ Practice with others (ideally with Deaf native signers)\n\nRemember: Slow and steady wins the race! 🐢",
+
+    "motivation": "Learning a new language takes time and patience - you're doing great! 🌟 Every practice session, even just 5 minutes, brings you closer to fluency. The Deaf community will appreciate your effort to learn BIM. Keep going! 💪"
+  }
+}

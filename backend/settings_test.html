@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gesture Detection Settings</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-top: 0;
+        }
+        .setting {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 5px;
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #555;
+        }
+        .description {
+            font-size: 0.9em;
+            color: #777;
+            margin-bottom: 10px;
+        }
+        .slider-container {
+            position: relative;
+            margin: 20px 0;
+        }
+        input[type="range"] {
+            width: 100%;
+            margin: 10px 0;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            border-radius: 5px;
+            background: linear-gradient(to right, #ff9800 0%, #4caf50 50%, #ff9800 100%);
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #2196F3;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #2196F3;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            border: none;
+        }
+        .balance-marker {
+            position: absolute;
+            top: 35px;
+            transform: translateX(-50%);
+            font-size: 20px;
+            pointer-events: none;
+        }
+        .value-display {
+            display: inline-block;
+            min-width: 80px;
+            font-weight: bold;
+            color: #2196F3;
+            text-align: center;
+        }
+        .slider-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85em;
+            color: #999;
+            margin-top: 5px;
+        }
+        button {
+            background: #2196F3;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background: #1976D2;
+        }
+        button.reset {
+            background: #ff9800;
+        }
+        button.reset:hover {
+            background: #f57c00;
+        }
+        .status {
+            padding: 10px;
+            margin: 20px 0;
+            border-radius: 5px;
+            display: none;
+        }
+        .status.success {
+            background: #c8e6c9;
+            color: #2e7d32;
+            display: block;
+        }
+        .status.error {
+            background: #ffcdd2;
+            color: #c62828;
+            display: block;
+        }
+        .current-values {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .recommendation {
+            background: #fff3cd;
+            padding: 10px;
+            border-left: 4px solid #ffc107;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 Gesture Detection Settings</h1>
+
+        <div class="current-values">
+            <h3>Current Settings</h3>
+            <div id="currentSettings">Loading...</div>
+        </div>
+
+        <div class="status" id="status"></div>
+
+        <div class="setting">
+            <label>Static Gesture Confidence Threshold</label>
+            <div class="description">
+                Higher values filter out more random gestures but may miss some real ones.
+            </div>
+            <div class="slider-container">
+                <input type="range" id="staticThreshold" min="50" max="95" step="5" value="80">
+                <div class="balance-marker" style="left: 50%;">⚖️</div>
+            </div>
+            <span class="value-display"><span id="staticValue">80</span>%</span>
+            <div class="slider-labels">
+                <span>Permissive (50%)</span>
+                <span>Balanced</span>
+                <span>Strict (95%)</span>
+            </div>
+            <div class="recommendation">
+                <strong>Recommended:</strong> 70-80% for balanced detection | 85-95% for strict filtering
+            </div>
+        </div>
+
+        <div class="setting">
+            <label>LSTM Gesture Confidence Threshold</label>
+            <div class="description">
+                Minimum confidence for dynamic motion gestures (Salam, Terima Kasih, etc.).
+            </div>
+            <div class="slider-container">
+                <input type="range" id="lstmThreshold" min="10" max="60" step="5" value="30">
+                <div class="balance-marker" style="left: 50%;">⚖️</div>
+            </div>
+            <span class="value-display"><span id="lstmValue">30</span>%</span>
+            <div class="slider-labels">
+                <span>Permissive (10%)</span>
+                <span>Balanced</span>
+                <span>Strict (60%)</span>
+            </div>
+            <div class="recommendation">
+                <strong>Recommended:</strong> 25-35% for dynamic gestures (motion is harder to classify)
+            </div>
+        </div>
+
+        <div class="setting">
+            <label>Motion Detection Sensitivity</label>
+            <div class="description">
+                How much hand movement triggers dynamic gesture recording (in pixels).
+            </div>
+            <div class="slider-container">
+                <input type="range" id="motionThreshold" min="3" max="15" step="1" value="6">
+                <div class="balance-marker" style="left: 50%;">⚖️</div>
+            </div>
+            <span class="value-display"><span id="motionValue">6</span> pixels</span>
+            <div class="slider-labels">
+                <span>Very Sensitive (3px)</span>
+                <span>Balanced</span>
+                <span>Less Sensitive (15px)</span>
+            </div>
+            <div class="recommendation">
+                <strong>Recommended:</strong> 5-8 pixels for balanced sensitivity | 3-4 for very sensitive
+            </div>
+        </div>
+
+        <div style="margin-top: 30px;">
+            <button onclick="updateSettings()">💾 Save Settings</button>
+            <button class="reset" onclick="resetToDefaults()">🔄 Reset to Defaults</button>
+        </div>
+    </div>
+
+    <script>
+        const BACKEND_URL = 'http://127.0.0.1:5000';
+
+        // Update value displays
+        document.getElementById('staticThreshold').oninput = function() {
+            document.getElementById('staticValue').textContent = this.value;
+        };
+        document.getElementById('lstmThreshold').oninput = function() {
+            document.getElementById('lstmValue').textContent = this.value;
+        };
+        document.getElementById('motionThreshold').oninput = function() {
+            document.getElementById('motionValue').textContent = this.value;
+        };
+
+        // Load current settings on page load
+        async function loadCurrentSettings() {
+            try {
+                const response = await fetch(`${BACKEND_URL}/get_settings`);
+                const data = await response.json();
+
+                if (data.success) {
+                    const settings = data.settings;
+
+                    // Update sliders
+                    document.getElementById('staticThreshold').value = settings.static_confidence_threshold;
+                    document.getElementById('lstmThreshold').value = settings.lstm_confidence_threshold;
+                    document.getElementById('motionThreshold').value = settings.motion_threshold;
+
+                    // Update displays
+                    document.getElementById('staticValue').textContent = settings.static_confidence_threshold;
+                    document.getElementById('lstmValue').textContent = settings.lstm_confidence_threshold;
+                    document.getElementById('motionValue').textContent = settings.motion_threshold;
+
+                    // Update current values display
+                    document.getElementById('currentSettings').innerHTML = `
+                        <strong>Static Confidence:</strong> ${settings.static_confidence_threshold}%<br>
+                        <strong>LSTM Confidence:</strong> ${settings.lstm_confidence_threshold}%<br>
+                        <strong>Motion Threshold:</strong> ${settings.motion_threshold} pixels<br>
+                        <strong>Mode:</strong> ${settings.gesture_mode}
+                    `;
+                }
+            } catch (error) {
+                showStatus('Failed to load settings. Make sure backend is running.', 'error');
+            }
+        }
+
+        // Update settings
+        async function updateSettings() {
+            const settings = {
+                static_confidence_threshold: parseFloat(document.getElementById('staticThreshold').value),
+                lstm_confidence_threshold: parseFloat(document.getElementById('lstmThreshold').value),
+                motion_threshold: parseFloat(document.getElementById('motionThreshold').value)
+            };
+
+            try {
+                const response = await fetch(`${BACKEND_URL}/update_settings`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(settings)
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showStatus('✅ Settings updated successfully!', 'success');
+                    loadCurrentSettings(); // Refresh current values
+                } else {
+                    showStatus('❌ ' + data.message, 'error');
+                }
+            } catch (error) {
+                showStatus('❌ Failed to update settings. Make sure backend is running.', 'error');
+            }
+        }
+
+        // Reset to defaults
+        function resetToDefaults() {
+            document.getElementById('staticThreshold').value = 80;
+            document.getElementById('lstmThreshold').value = 30;
+            document.getElementById('motionThreshold').value = 6;
+
+            document.getElementById('staticValue').textContent = 80;
+            document.getElementById('lstmValue').textContent = 30;
+            document.getElementById('motionValue').textContent = 6;
+
+            updateSettings();
+        }
+
+        // Show status message
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = 'status ' + type;
+
+            // Auto-hide after 3 seconds
+            setTimeout(() => {
+                statusDiv.style.display = 'none';
+            }, 3000);
+        }
+
+        // Load settings on page load
+        loadCurrentSettings();
+    </script>
+</body>
+</html>

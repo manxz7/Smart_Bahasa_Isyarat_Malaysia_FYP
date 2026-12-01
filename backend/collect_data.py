@@ -37,7 +37,7 @@ mp_hands = mp.solutions.hands
 mp_drawing = mp.solutions.drawing_utils
 hands_model = mp_hands.Hands(
     static_image_mode=False,
-    max_num_hands=1,
+    max_num_hands=2,  # 🔥 ENABLE 2-HAND DETECTION for training
     min_detection_confidence=0.7,
     min_tracking_confidence=0.5,
 )
@@ -45,8 +45,8 @@ hands_model = mp_hands.Hands(
 # File paths
 KEYPOINT_CSV = 'model/keypoint_classifier/keypoint.csv'
 KEYPOINT_LABELS_CSV = 'model/keypoint_classifier/keypoint_classifier_label.csv'
-POINT_HISTORY_CSV = 'model/point_history_classifier/point_history.csv'
-POINT_HISTORY_LABELS_CSV = 'model/point_history_classifier/point_history_classifier_label.csv'
+LSTM_CSV = 'model/lstm_classifier/lstm_data.csv'
+LSTM_LABELS_CSV = 'model/lstm_classifier/lstm_classifier_label.csv'
 
 # ==========================================================
 # Helper Functions
@@ -101,25 +101,27 @@ def pre_process_landmark(landmark_list):
     return temp_landmark_list
 
 
-def pre_process_point_history(image, point_history):
-    """Normalize point history for dynamic gestures"""
-    image_width, image_height = image.shape[1], image.shape[0]
+def pre_process_lstm_sequence(landmark_sequence):
+    """
+    Normalize a sequence of full hand landmarks for LSTM training
 
-    temp_point_history = copy.deepcopy(point_history)
+    Args:
+        landmark_sequence: List of landmark lists (each with 21 points × [x,y])
+                          Shape: [(42,), (42,), ...] for N frames
 
-    # Convert to relative coordinates
-    base_x, base_y = 0, 0
-    for index, point in enumerate(temp_point_history):
-        if index == 0:
-            base_x, base_y = point[0], point[1]
+    Returns:
+        Flattened sequence: [frame1_x1, frame1_y1, ..., frameN_x42, frameN_y42]
+    """
+    if len(landmark_sequence) == 0:
+        return []
 
-        temp_point_history[index][0] = (temp_point_history[index][0] - base_x) / image_width
-        temp_point_history[index][1] = (temp_point_history[index][1] - base_y) / image_height
+    # Normalize each frame's landmarks
+    normalized_sequence = []
+    for landmarks in landmark_sequence:
+        # landmarks is already a flattened list of 42 values from pre_process_landmark()
+        normalized_sequence.extend(landmarks)
 
-    # Flatten
-    temp_point_history = list(np.array(temp_point_history).flatten())
-
-    return temp_point_history
+    return normalized_sequence
 
 
 def load_labels(csv_path):
@@ -157,6 +159,17 @@ def logging_csv(number, landmark_list, csv_path):
         writer.writerow([number, *landmark_list])
 
 
+def logging_lstm_csv(number, sequence_data, sequence_length, csv_path):
+    """
+    Save LSTM sequence data to CSV with metadata
+
+    Format: label, sequence_length, frame1_data..., frameN_data...
+    """
+    with open(csv_path, 'a', newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow([number, sequence_length, *sequence_data])
+
+
 def draw_landmarks(image, landmark_point):
     """Draw hand landmarks"""
     # Connections
@@ -186,7 +199,7 @@ def draw_landmarks(image, landmark_point):
     return image
 
 
-def draw_info(image, fps, mode, current_gesture, sample_count, hand_detected=False):
+def draw_info(image, fps, mode, current_gesture, sample_count, hand_detected=False, recording=False, frame_count=0):
     """Draw information overlay"""
     # Background panel
     cv.rectangle(image, (0, 0), (image.shape[1], 150), (0, 0, 0), -1)
@@ -197,7 +210,11 @@ def draw_info(image, fps, mode, current_gesture, sample_count, hand_detected=Fal
 
     # Mode
     mode_color = (0, 255, 0) if mode != "READY" else (255, 255, 255)
-    cv.putText(image, f"Mode: {mode}", (10, 60),
+    mode_text = f"Mode: {mode}"
+    if mode == "LSTM" and recording:
+        mode_text += f" [RECORDING {frame_count} frames]"
+        mode_color = (0, 0, 255)  # Red when recording
+    cv.putText(image, mode_text, (10, 60),
                cv.FONT_HERSHEY_SIMPLEX, 0.7, mode_color, 2)
 
     # Current gesture
@@ -230,9 +247,13 @@ def draw_info(image, fps, mode, current_gesture, sample_count, hand_detected=Fal
     if mode == "STATIC":
         cv.putText(image, "STATIC MODE: Just press 's' to save! (Show hand first)",
                    (10, image.shape[0] - 20), cv.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
-    elif mode == "DYNAMIC":
-        cv.putText(image, "DYNAMIC MODE: Perform motion, then press 'd' to save!",
-                   (10, image.shape[0] - 20), cv.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+    elif mode == "LSTM":
+        if recording:
+            cv.putText(image, "LSTM MODE: Press 'l' AGAIN to STOP recording and save!",
+                       (10, image.shape[0] - 20), cv.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
+        else:
+            cv.putText(image, "LSTM MODE: Press 'l' to START recording gesture!",
+                       (10, image.shape[0] - 20), cv.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
     else:
         cv.putText(image, "Press 'n' to start collecting gestures!",
                    (10, image.shape[0] - 20), cv.FONT_HERSHEY_SIMPLEX, 0.6, (255, 200, 100), 2)
@@ -260,13 +281,13 @@ def main():
 
     # Load existing labels
     keypoint_labels = load_labels(KEYPOINT_LABELS_CSV)
-    point_history_labels = load_labels(POINT_HISTORY_LABELS_CSV)
+    lstm_labels = load_labels(LSTM_LABELS_CSV)
 
     print("=" * 60)
     print("🎥 Data Collection Tool Started")
     print("=" * 60)
     print(f"📊 Existing Static Gestures ({len(keypoint_labels)}): {keypoint_labels}")
-    print(f"📊 Existing Dynamic Gestures ({len(point_history_labels)}): {point_history_labels}")
+    print(f"📊 Existing LSTM Dynamic Gestures ({len(lstm_labels)}): {lstm_labels}")
     print("=" * 60)
 
     # State variables
@@ -275,15 +296,15 @@ def main():
     sample_count = 0
     cvFpsCalc = CvFpsCalc(buffer_len=10)
 
-    # For dynamic gesture tracking
-    history_length = 16
-    point_history = deque(maxlen=history_length)
+    # For LSTM recording
+    is_recording = False
+    lstm_sequence = []  # Stores full landmark sequences for each frame
 
     print("\n💡 NEW EASY INSTRUCTIONS:")
     print("   1. Press 'n' = NEW gesture (enter name once)")
-    print("   2. Choose type: 's'=static or 'd'=dynamic")
+    print("   2. Choose type: 's'=static or 'l'=LSTM dynamic")
     print("   3. For STATIC: Just keep pressing 's' to save!")
-    print("   4. For DYNAMIC: Perform motion, press 'd' when done")
+    print("   4. For LSTM: Press 'l' to START recording, perform gesture, press 'l' AGAIN to STOP and save!")
     print("   5. Press ESC to quit\n")
 
     print("⚠️  IMPORTANT: Click on the camera window before pressing keys!")
@@ -322,7 +343,7 @@ def main():
             print("\n" + "=" * 60)
             print("📝 NEW GESTURE SETUP")
             print("=" * 60)
-            gesture_type = input("Gesture type (s=static, d=dynamic): ").strip().lower()
+            gesture_type = input("Gesture type (s=static, l=LSTM dynamic): ").strip().lower()
 
             if gesture_type == 's':
                 mode = "STATIC"
@@ -346,38 +367,62 @@ def main():
                     print("❌ Invalid gesture name")
                     mode = "READY"
 
-            elif gesture_type == 'd':
-                mode = "DYNAMIC"
-                point_history.clear()
-                print(f"\n📋 Existing dynamic gestures: {point_history_labels}")
-                gesture_name = input("👉 Enter gesture name: ").strip()
+            elif gesture_type == 'l':
+                mode = "LSTM"
+                is_recording = False
+                lstm_sequence = []
+                print(f"\n📋 Existing LSTM gestures: {lstm_labels}")
+                gesture_name = input("👉 Enter gesture name (BIM gesture): ").strip()
 
                 if gesture_name:
                     current_gesture_name = gesture_name
-                    label_num = get_label_number(gesture_name, point_history_labels)
+                    label_num = get_label_number(gesture_name, lstm_labels)
                     sample_count = 0
-                    print(f"\n✅ DYNAMIC MODE: '{gesture_name}' (Label #{label_num})")
+                    print(f"\n✅ LSTM MODE: '{gesture_name}' (Label #{label_num})")
                     print("=" * 60)
-                    print("🎬 Perform motion, then press 'd' when complete")
-                    print("   Target: 200-300 samples")
+                    print("🎬 PRESS-TWICE METHOD - Variable length recording!")
+                    print("   1. Press 'l' = START recording")
+                    print("   2. Perform gesture motion (take your time!)")
+                    print("   3. Press 'l' again = STOP and save")
+                    print("   4. Repeat until 500-1000 samples")
+                    print("   Target: 10-60 frames per gesture")
                     print("=" * 60)
                 else:
                     print("❌ Invalid gesture name")
                     mode = "READY"
             else:
-                print("❌ Invalid type. Use 's' for static or 'd' for dynamic")
+                print("❌ Invalid type. Use 's' for static or 'l' for LSTM dynamic")
                 mode = "READY"
 
         # Debug: Check if 's' key is pressed
         if key == ord('s'):
             print(f"[DEBUG] 's' pressed - Mode: {mode}, Gesture: {current_gesture_name}, Hand: {results.multi_hand_landmarks is not None}")
 
+        # LSTM recording toggle
+        if mode == "LSTM" and key == ord('l'):
+            if not is_recording:
+                # START recording
+                is_recording = True
+                lstm_sequence = []
+                print(f"\n🔴 RECORDING STARTED for '{current_gesture_name}' - Perform gesture now!")
+            else:
+                # STOP recording and save
+                if len(lstm_sequence) >= 10:  # Minimum 10 frames
+                    # Flatten the sequence
+                    flattened_sequence = pre_process_lstm_sequence(lstm_sequence)
+                    label_num = get_label_number(current_gesture_name, lstm_labels)
+                    logging_lstm_csv(label_num, flattened_sequence, len(lstm_sequence), LSTM_CSV)
+                    sample_count += 1
+                    print(f"   ✅ Saved sample #{sample_count} for '{current_gesture_name}' ({len(lstm_sequence)} frames)")
+                    is_recording = False
+                    lstm_sequence = []
+                else:
+                    print(f"   ⚠️  Too short! Need at least 10 frames, got {len(lstm_sequence)}. Recording cancelled.")
+                    is_recording = False
+                    lstm_sequence = []
+
         # Check if trying to save without hand detected
         if mode == "STATIC" and key == ord('s') and current_gesture_name != "None":
-            if not results.multi_hand_landmarks:
-                print("   ⚠️  No hand detected! Show your hand to camera and try again.")
-
-        if mode == "DYNAMIC" and key == ord('d') and current_gesture_name != "None":
             if not results.multi_hand_landmarks:
                 print("   ⚠️  No hand detected! Show your hand to camera and try again.")
 
@@ -405,31 +450,23 @@ def main():
                     sample_count += 1
                     print(f"   ✅ Saved sample #{sample_count} for '{current_gesture_name}'")
 
-                # Track point history for dynamic gesture
-                if mode == "DYNAMIC":
-                    point_history.append(landmark_list[8])  # Track index finger tip
+                # Record LSTM sequence frames
+                if mode == "LSTM" and is_recording:
+                    # Normalize landmarks and append to sequence
+                    pre_processed_landmarks = pre_process_landmark(landmark_list)
+                    lstm_sequence.append(pre_processed_landmarks)
 
-                    # Save dynamic gesture when enough history collected
-                    if key == ord('d') and len(point_history) == history_length:
-                        pre_processed_point_history = pre_process_point_history(debug_image, point_history)
-                        label_num = get_label_number(current_gesture_name, point_history_labels)
-                        logging_csv(label_num, pre_processed_point_history, POINT_HISTORY_CSV)
-                        sample_count += 1
-                        print(f"   ✅ Saved sample #{sample_count} for '{current_gesture_name}'")
-                        point_history.clear()
-
-                # Draw point history trail (for dynamic gestures)
-                if mode == "DYNAMIC" and len(point_history) > 1:
-                    for i in range(1, len(point_history)):
-                        if point_history[i - 1] != [0, 0] and point_history[i] != [0, 0]:
-                            cv.line(debug_image, tuple(point_history[i - 1]),
-                                  tuple(point_history[i]), (255, 0, 255), 3)
+                    # Draw recording indicator - red trail for ALL fingertips
+                    fingertip_indices = [4, 8, 12, 16, 20]  # Thumb, Index, Middle, Ring, Pinky
+                    for tip_idx in fingertip_indices:
+                        cv.circle(debug_image, tuple(landmark_list[tip_idx]), 10, (0, 0, 255), -1)
 
         # Check if hand is detected
         hand_detected = results.multi_hand_landmarks is not None
 
         # Draw UI
-        debug_image = draw_info(debug_image, fps, mode, current_gesture_name, sample_count, hand_detected)
+        debug_image = draw_info(debug_image, fps, mode, current_gesture_name, sample_count,
+                               hand_detected, is_recording, len(lstm_sequence))
 
         # Display
         cv.imshow(window_name, debug_image)
@@ -440,17 +477,17 @@ def main():
 
     # Save updated labels
     save_labels(KEYPOINT_LABELS_CSV, keypoint_labels)
-    save_labels(POINT_HISTORY_LABELS_CSV, point_history_labels)
+    save_labels(LSTM_LABELS_CSV, lstm_labels)
 
     print("\n" + "=" * 60)
     print("✅ Data Collection Complete!")
     print("=" * 60)
     print(f"📊 Static Gestures ({len(keypoint_labels)}): {keypoint_labels}")
-    print(f"📊 Dynamic Gestures ({len(point_history_labels)}): {point_history_labels}")
+    print(f"📊 LSTM Dynamic Gestures ({len(lstm_labels)}): {lstm_labels}")
     print("=" * 60)
     print("\n📝 Next steps:")
     print("   1. Open and run keypoint_classification.ipynb to train static gestures")
-    print("   2. Open and run point_history_classification.ipynb to train dynamic gestures")
+    print("   2. Open and run lstm_training.ipynb to train LSTM dynamic gestures")
     print("   3. Update NUM_CLASSES in notebooks to match your gesture count")
     print("=" * 60)
 

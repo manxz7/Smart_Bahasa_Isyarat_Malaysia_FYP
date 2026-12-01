@@ -66,3 +66,39 @@ test_*.py
 *.backup
 *.old
 *.orig
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Unrelated documents
+*.pptx
+
+# Windows "nul" artifacts
+nul
+
+# Local backups (not part of the project)
+BACKUP_*/
+backup_*/
+backup_now.bat
+backup_system.ps1
+create_backup.bat
+create_new_backup.ps1
+restore_backup.bat
+restore_from_backup.ps1
+
+# Raw training videos & unused 3D source models (large)
+training_videos/
+/*.glb
+
+# Dev test pages / scripts that contain hard-coded API keys
+test-*.html
+frontend/test-gemini.html
+frontend/check-quota.js
+frontend/RESET_QUOTA.js
+
+# Scratch notes
+-- 1. SETUP AWAL.txt
+database b1.txt
+frontend/public/models/base.glb
+frontend/public/models/animated-demo.glb
+frontend/public/models/sloyd-animated.glb
