@@ -59,8 +59,18 @@ def static_proxy(path):
     else:
         return send_from_directory(app.static_folder, "index.html")
 
-# CORS for development
-CORS(app)
+# CORS: only allow the frontend origins listed in ALLOWED_ORIGINS.
+# A wildcard would let any website the user visits read webcam frames
+# from http://127.0.0.1:5000/get_frame.
+ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080").split(",")
+    if o.strip()
+]
+CORS(app, origins=ALLOWED_ORIGINS)
+
+MAX_TTS_TEXT_LENGTH = 1000
+ALLOWED_TTS_VOICES = {"Puck", "Kore", "Charon", "Fenrir", "Aoede", "Zephyr", "Leda", "Orus"}
 
 # Security: Rate limiting
 limiter = Limiter(
@@ -160,7 +170,7 @@ def get_frame():
 @app.route('/set_gesture_mode', methods=['POST'])
 @limiter.limit("30 per minute")
 def set_gesture_mode():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     mode = data.get('mode', 'static')
     if mode not in ['static', 'dynamic']:
         return jsonify({"success": False, "message": "Invalid mode"}), 400
@@ -184,11 +194,19 @@ def get_settings():
 @app.route('/update_settings', methods=['POST'])
 @limiter.limit("30 per minute")
 def update_settings():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     errors = []
     static_conf = data.get('static_confidence_threshold')
     lstm_conf = data.get('lstm_confidence_threshold')
     motion_thresh = data.get('motion_threshold')
+
+    for name, value in (('static_confidence_threshold', static_conf),
+                        ('lstm_confidence_threshold', lstm_conf),
+                        ('motion_threshold', motion_thresh)):
+        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+            errors.append(f"{name} must be a number")
+    if errors:
+        return jsonify({"success": False, "message": "Validation errors", "errors": errors}), 400
 
     if static_conf is not None and not (0 <= static_conf <= 100):
         errors.append("static_confidence_threshold must be between 0 and 100")
@@ -222,11 +240,16 @@ def update_settings():
 def generate_speech():
     if tts_service is None:
         return jsonify({"success": False, "message": "TTS service not available"}), 503
-    data = request.get_json()
-    text = data.get('text', '').strip()
+    data = request.get_json(silent=True) or {}
+    text = data.get('text', '')
+    text = text.strip() if isinstance(text, str) else ''
     voice = data.get('voice', 'Puck')
+    if voice not in ALLOWED_TTS_VOICES:
+        voice = 'Puck'
     if not text:
         return jsonify({"success": False, "message": "Text parameter is required"}), 400
+    if len(text) > MAX_TTS_TEXT_LENGTH:
+        return jsonify({"success": False, "message": f"Text must be at most {MAX_TTS_TEXT_LENGTH} characters"}), 400
     try:
         audio_data = tts_service.generate_speech(text, voice)
         return Response(
@@ -236,7 +259,7 @@ def generate_speech():
         )
     except Exception as e:
         print(f"❌ TTS generation error: {str(e)}")
-        return jsonify({"success": False, "message": f"Failed to generate speech: {str(e)}"}), 500
+        return jsonify({"success": False, "message": "Failed to generate speech"}), 500
 
 # ====== MAIN ======
 if __name__ == '__main__':
@@ -258,8 +281,14 @@ if __name__ == '__main__':
     print("🎥 Starting camera thread...")
     start_camera_thread()
 
-    print("✅ Backend ready at http://127.0.0.1:5000")
+    # Debug mode exposes the Werkzeug console (remote code execution),
+    # so it is off unless FLASK_DEBUG=true is set explicitly.
+    host = os.getenv("HOST", "127.0.0.1")
+    port = int(os.getenv("PORT", "5000"))
+    debug = os.getenv("FLASK_DEBUG", "false").lower() in ("1", "true", "yes")
+
+    print(f"✅ Backend ready at http://{host}:{port}")
     print("="*60)
 
     # Serve Flask + React
-    app.run(debug=True, threaded=True, use_reloader=False)
+    app.run(host=host, port=port, debug=debug, threaded=True, use_reloader=False)
